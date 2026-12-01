@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-JDgtvwqonQSJcprhWAkzWZXJ9vykRf2wa9Jgqc1UMqw=' 'sha256-W/P3/YVFWk+zzpNrDjyjKbrOlzslzqVvfmJ1Nh35jL0=' 'sha256-BaK1uGeFGNi93BxbDGu3MTfuwGJfMJRq2csfY3RqHLU=' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-JDgtvwqonQSJcprhWAkzWZXJ9vykRf2wa9Jgqc1UMqw=' 'sha256-W/P3/YVFWk+zzpNrDjyjKbrOlzslzqVvfmJ1Nh35jL0=' 'sha256-gZFH43fN62bJnsaKlto7N0/p2j1QYfKbEiVojimM4HQ=' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var s=JSON.parse(localStorage.getItem("acx:skin")||"\"\"");if(!localStorage.getItem("acx:deck26"))s="deck";if(s)document.documentElement.setAttribute("data-skin",s);}catch(e){}
 /* the font is fetched without holding up the first paint (the phone font shows until it arrives) */
@@ -786,6 +786,31 @@ svg.bars.big .avgl{font:600 10px var(--body);fill:var(--muted)}
 .trow .tn{display:grid;min-width:0} .trow .tn small{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .trow>b{font:600 15px var(--display)}
 .trow .tbar{position:absolute;left:52px;right:4px;bottom:4px;height:3px;border-radius:2px;background:var(--track)} .trow .tbar i{display:block;height:100%;border-radius:2px;background:var(--cc)}
+
+/* 2.15 ring: slim rounded slices with a light-to-colour sweep, a soft glow of their own colour, a fine dial scale and category badges */
+.stage .rtick{fill:none;stroke:color-mix(in srgb,var(--ink) 16%,transparent);stroke-width:1;stroke-linecap:round}
+.stage .rin{fill:none;stroke:color-mix(in srgb,var(--ink) 7%,transparent);stroke-width:1}
+.stage .glw{fill:none;stroke-width:24;stroke-linecap:round;opacity:.10;transition:opacity .4s}
+:root[data-skin="deck"] .stage .glw,:root[data-skin="midnight"] .stage .glw,:root[data-skin="batman"] .stage .glw{opacity:.16;stroke-width:26}
+.stage .hitp{fill:none;stroke:transparent;stroke-width:52;pointer-events:stroke}
+.stage svg.sel .glw{opacity:.05}
+.stage svg.sel .seg{opacity:.28;stroke-width:13}
+.stage svg.sel .seg.on{opacity:1;stroke-width:22}
+.stage svg.held .seg.on{stroke-width:24}
+.stage svg.sel .halo{opacity:.18}
+.stage .rbadge{pointer-events:none;transition:opacity .4s}
+.stage .rbadge circle{fill:var(--card,var(--surface));stroke-width:1.3}
+.stage .rbadge path{fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.stage svg.sel .rbadge{opacity:.35}
+:root[data-skin="deck"] .stage .rtick{stroke:rgba(130,220,255,.22)}
+:root[data-skin="deck"] .stage .rin{stroke:rgba(130,220,255,.10)}
+:root[data-skin="deck"] .stage .rbadge circle{fill:#0B141D}
+@media (prefers-reduced-motion:no-preference){
+  .stage svg.draw .glw{stroke-dasharray:1 1;animation:segdraw .75s var(--d,0s) cubic-bezier(.2,.8,.2,1) both}
+  .stage svg.draw .rbadge{animation:badgein .45s var(--d,0s) cubic-bezier(.34,1.56,.64,1) both} @keyframes badgein{from{opacity:0}}
+}
+/* the 3D Space ring faces you (a squashed oval read badly); depth comes from the glow and the lean with the phone */
+:root[data-skin="deck"] .stage svg{transform:rotateX(calc(6deg + var(--gy,0)*6deg)) rotateY(calc(var(--gx,0)*8deg))!important}
 </style>
 
 <canvas id="bgk" aria-hidden="true"></canvas>
@@ -1051,19 +1076,41 @@ function deltaHTML(total,cls){ const p=prevTotal(); if(p==null||(!p&&!total)) re
   if(!p) return `<span class="dl ${cls||""}">New this ${S.mode==="interval"?"period":S.mode}</span>`;
   const d=Math.round((total-p)/p*100), up=d>0;
   return `<span class="dl ${up?"up":"down"} ${cls||""}">${up?"▲":d<0?"▼":"="} ${Math.abs(d)}% vs ${esc(prevName())}</span>`; }
-const RG={cx:150,cy:150,r:116,w:34};
+const RG={cx:150,cy:150,r:112,w:16};
 const ptR=(r,deg)=>{const t=(deg-90)*Math.PI/180;return [RG.cx+r*Math.cos(t),RG.cy+r*Math.sin(t)];};
-function arcR(a0,a1){ if(a1-a0>=359.99) a1=a0+359.99; const [x0,y0]=ptR(RG.r,a0),[x1,y1]=ptR(RG.r,a1); return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${RG.r} ${RG.r} 0 ${a1-a0>180?1:0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; }
+function arcR(a0,a1,r){ r=r||RG.r; if(a1-a0>=359.99) a1=a0+359.99; if(a1<a0) a1=a0; const [x0,y0]=ptR(r,a0),[x1,y1]=ptR(r,a1); return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; }
+/* ring colours: the category colour made brighter and richer on the dark looks, with a lighter tint for the start of each slice */
+function hsl(hex){ const n=parseInt(hex.slice(1),16), r=(n>>16&255)/255, g=(n>>8&255)/255, b=(n&255)/255, mx=Math.max(r,g,b), mn=Math.min(r,g,b), l=(mx+mn)/2, d=mx-mn;
+  let h=0, s=0; if(d){ s=d/(1-Math.abs(2*l-1)); h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4; h*=60; if(h<0) h+=360; } return [h,s,l]; }
+const hslS=(h,s,l)=>`hsl(${h.toFixed(0)} ${(Math.min(1,s)*100).toFixed(0)}% ${(Math.min(.92,l)*100).toFixed(0)}%)`;
+function ringCols(hex){ const [h,s,l]=hsl(hex), dark=document.documentElement.matches('[data-skin="deck"],[data-skin="midnight"],[data-skin="batman"]')||(!document.documentElement.hasAttribute('data-skin')&&matchMedia('(prefers-color-scheme: dark)').matches);
+  const S=dark?Math.max(s,.68):Math.max(s,.5), L=dark?Math.min(Math.max(l,.56),.64):l;
+  return {base:hslS(h,S,L), hi:hslS((h+8)%360,S,L+(dark?.16:.14)), glow:hslS(h,S,L)}; }
 let lastDir=0; const HOME={sl:[],total:0,sel:-1,pin:-1,n:0};
 function drawChart(rows){
-  const total=sumA(rows), gs=groups(rows); let a=0;
-  const sl=gs.map(g=>{ const s={...g,a0:a,a1:a+(total?g.sum/total*360:0)}; a=s.a1; return s; });
+  const total=sumA(rows), gs=groups(rows);
+  /* every slice gets room to be seen: a tiny category still shows as a short rounded bar (its true share is in the text) */
+  const n=gs.length, CAP=RG.w/2/RG.r*180/Math.PI, GAP=n>1?4:0, MIN=n>1?Math.min(2*CAP+GAP+3,330/n):0;
+  const raw=gs.map(g=>total?g.sum/total*360:0), small=raw.map(v=>v<MIN), fixed=small.reduce((x,k)=>x+(k?MIN:0),0), rest=raw.reduce((x,v,i)=>x+(small[i]?0:v),0);
+  let a=0; const sl=gs.map((g,i)=>{ const span=!total?0:small[i]?MIN:raw[i]*(360-fixed)/(rest||1); const s={...g,a0:a,a1:a+span}; a=s.a1; return s; });
   Object.assign(HOME,{sl,total,sel:-1,pin:-1,n:rows.length});
-  let svg=`<svg viewBox="0 0 300 300" role="img" aria-label="Spending by category. Touch the ring to see each category">`;
-  svg+=`<circle cx="${RG.cx}" cy="${RG.cy}" r="${RG.r}" fill="none" stroke="var(--track)" stroke-width="${RG.w}"/><path class="halo" id="halo" fill="none" stroke-width="56"/>`;
-  sl.forEach((g,i)=>{ const span=g.a1-g.a0; if(span<.2) return; const gap=sl.length>1?Math.min(.9,span/3):0;
-    const m=(g.a0+g.a1)/2*Math.PI/180, lift=span>300?0:6;
-    svg+=`<path class="seg" data-i="${i}" style="--d:${(g.a0/360*.5).toFixed(3)}s;--lx:${(Math.sin(m)*lift).toFixed(2)}px;--ly:${(-Math.cos(m)*lift).toFixed(2)}px" d="${arcR(g.a0+gap,g.a1-gap)}" fill="none" stroke="${catMeta(g.c)[1]}" stroke-width="${RG.w}" pathLength="1"/>`; });
+  let svg=`<svg viewBox="0 0 300 300" role="img" aria-label="Spending by category. Touch the ring to see each category">`, defs="", glw="", segs="", hits="", badges="";
+  /* the dial behind the ring: a fine tick scale outside, a hairline inside and the empty track */
+  let ticks=""; for(let k=0;k<72;k++){ const big=k%6===0, [x0,y0]=ptR(RG.r+RG.w/2+6,k*5), [x1,y1]=ptR(RG.r+RG.w/2+(big?11:8.5),k*5); ticks+=`M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}`; }
+  svg+=`<path class="rtick" d="${ticks}"/><circle class="rin" cx="${RG.cx}" cy="${RG.cy}" r="${RG.r-RG.w/2-9}"/>`;
+  svg+=`<circle cx="${RG.cx}" cy="${RG.cy}" r="${RG.r}" fill="none" stroke="var(--track)" stroke-width="${RG.w}"/><path class="halo" id="halo" fill="none" stroke-width="34" stroke-linecap="round"/>`;
+  sl.forEach((g,i)=>{ const span=g.a1-g.a0; if(span<.2) return; const one=sl.length===1||span>359;
+    const e0=one?g.a0:g.a0+GAP/2+CAP, e1=one?g.a1:g.a1-GAP/2-CAP, d=arcR(e0,Math.max(e0,e1));
+    const m=(g.a0+g.a1)/2*Math.PI/180, lift=span>300?0:6, c=ringCols(catMeta(g.c)[1]);
+    const [gx0,gy0]=one?[RG.cx,RG.cy-RG.r-RG.w]:ptR(RG.r,e0), [gx1,gy1]=one?[RG.cx,RG.cy+RG.r+RG.w]:ptR(RG.r,Math.max(e0,e1));
+    defs+=`<linearGradient id="rg${i}" gradientUnits="userSpaceOnUse" x1="${gx0.toFixed(1)}" y1="${gy0.toFixed(1)}" x2="${gx1.toFixed(1)}" y2="${gy1.toFixed(1)}"><stop offset="0" stop-color="${c.hi}"/><stop offset="1" stop-color="${c.base}"/></linearGradient>`;
+    const st=`--d:${(g.a0/360*.5).toFixed(3)}s;--lx:${(Math.sin(m)*lift).toFixed(2)}px;--ly:${(-Math.cos(m)*lift).toFixed(2)}px`;
+    glw+=`<path class="glw" d="${d}" stroke="${c.glow}" style="${st}" pathLength="1"/>`;
+    segs+=`<path class="seg" data-i="${i}" style="${st}" d="${d}" fill="none" stroke="url(#rg${i})" data-c="${c.base}" stroke-width="${RG.w}" stroke-linecap="round" pathLength="1"/>`;
+    hits+=`<path class="hitp" data-i="${i}" d="${arcR(g.a0,g.a1)}"/>`;
+    if(span>=16&&i<9){ const [bx,by]=ptR(RG.r+RG.w/2+24,(g.a0+g.a1)/2), ic=catMeta(g.c)[0];
+      badges+=`<g class="rbadge" style="--d:${(.35+g.a1/360*.5).toFixed(3)}s" transform="translate(${bx.toFixed(1)} ${by.toFixed(1)})"><circle r="11.5" stroke="${c.base}"/><path transform="translate(-7.2 -7.2) scale(.6)" d="${P[ic]}" stroke="${c.base}"${ic==='dots'?' stroke-width="3.4"':''}/></g>`; } });
+  svg+=`<defs>${defs}</defs><g class="glws">${glw}</g>${hits}${segs}${badges}`;
   svg+=`<g id="ctrG"><g id="cIco" transform="translate(138 70)" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></g>`;
   svg+=`<text class="ctr-l" id="cL" x="150" y="122" text-anchor="middle">SPENT</text>`;
   svg+=`<text class="ctr-v num" id="cV" x="150" y="156" text-anchor="middle">${inr(total)}</text>`;
@@ -1087,7 +1134,7 @@ function drawChart(rows){
 /* centre of the ring: the total, or the category under your finger */
 function showCenter(i){ const g=HOME.sl[i], st=document.getElementById('stage'), el=st.querySelector('svg'); if(!el) return; const was=HOME.sel; HOME.sel=g?i:-1;
   el.classList.toggle('sel',!!g); let on=null; el.querySelectorAll('.seg').forEach(p=>{ const k=+p.dataset.i===i; p.classList.toggle('on',k); if(k) on=p; });
-  const h=el.querySelector('#halo'); if(h&&on){ h.setAttribute('d',on.getAttribute('d')); h.setAttribute('stroke',on.getAttribute('stroke')); h.style.cssText=on.style.cssText; }
+  const h=el.querySelector('#halo'); if(h&&on){ h.setAttribute('d',on.getAttribute('d')); h.setAttribute('stroke',on.dataset.c||on.getAttribute('stroke')); h.style.cssText=on.style.cssText; }
   const cg=el.querySelector('#ctrG'); if(cg&&was!==HOME.sel&&cg.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches) cg.animate([{opacity:.15,transform:'translateY(4px) scale(.97)'},{opacity:1,transform:'none'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'});
   document.querySelectorAll('#legend .lrow').forEach(b=>b.classList.toggle('on',+b.dataset.i===i));
   const $c=id=>document.getElementById(id), ico=$c('cIco'), btn=$c('ctrBtn');
@@ -1106,7 +1153,7 @@ function wireRing(svg){ let raf=0, t=null;
   const at=e=>{ const r=svg.getBoundingClientRect(), x=(e.clientX-r.left)*300/r.width-RG.cx, y=(e.clientY-r.top)*300/r.height-RG.cy;
     return {d:Math.hypot(x,y), ang:(Math.atan2(x,-y)*180/Math.PI+360)%360}; };
   /* the browser finds the slice under the finger exactly, tilt and lean included; the angle maths only fills the hair-thin gaps */
-  const pick=e=>{ const n=document.elementFromPoint(e.clientX,e.clientY); if(n&&n.classList&&n.classList.contains('seg')) return +n.dataset.i;
+  const pick=e=>{ const n=document.elementFromPoint(e.clientX,e.clientY); if(n&&n.classList&&(n.classList.contains('seg')||n.classList.contains('hitp'))) return +n.dataset.i;
     if(n&&n!==svg&&!svg.contains(n)) return null; const {d,ang}=at(e); if(d<RG.r-RG.w/2-12||d>RG.r+RG.w/2+16) return null;
     const i=HOME.sl.findIndex(g=>ang>=g.a0&&ang<g.a1); return i<0?null:i; };
   const buzz=ms=>{ try{navigator.vibrate&&navigator.vibrate(ms);}catch(_){} };
@@ -1827,7 +1874,7 @@ const BGK=(()=>{ const c=document.getElementById("bgk"), g=c.getContext("2d"); l
   wake();
   return {kick(k){ boost=Math.min(2.4,boost+k); },wake,on:()=>run}; })();
 /* updates: a banner when a new version is published */
-const APP_VERSION="2.14";
+const APP_VERSION="2.15";
 document.getElementById('verTxt').textContent="Version "+APP_VERSION;
 /* update card: never pops over an open sheet, the add screen or while typing; waits until you're back on the main screen */
 let UPD=null, updT=0; const $u=id=>document.getElementById(id);
