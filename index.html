@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-JDgtvwqonQSJcprhWAkzWZXJ9vykRf2wa9Jgqc1UMqw=' 'sha256-W/P3/YVFWk+zzpNrDjyjKbrOlzslzqVvfmJ1Nh35jL0=' 'sha256-gZFH43fN62bJnsaKlto7N0/p2j1QYfKbEiVojimM4HQ=' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-JDgtvwqonQSJcprhWAkzWZXJ9vykRf2wa9Jgqc1UMqw=' 'sha256-Sz1h7nGgq9ipi/rRiIvXr/cfbkeUGNvArZUVhx84TFw=' 'sha256-JhvRMaNLmWIu4w9JPV2mf8oZHYz0lDOYqp2v0H+bSD4=' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var s=JSON.parse(localStorage.getItem("acx:skin")||"\"\"");if(!localStorage.getItem("acx:deck26"))s="deck";if(s)document.documentElement.setAttribute("data-skin",s);}catch(e){}
 /* the font is fetched without holding up the first paint (the phone font shows until it arrives) */
@@ -950,6 +950,8 @@ window.google={script:{run:(function(){
   return mk();})()}};
 window.KH_SCRIPT=window.google.script;
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+/* ask Chrome to keep the saved copy so Android does not clear it when storage runs low */
+try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{}); }catch(e){}
 </script>
 <script>
 (()=>{
@@ -1874,7 +1876,7 @@ const BGK=(()=>{ const c=document.getElementById("bgk"), g=c.getContext("2d"); l
   wake();
   return {kick(k){ boost=Math.min(2.4,boost+k); },wake,on:()=>run}; })();
 /* updates: a banner when a new version is published */
-const APP_VERSION="2.15";
+const APP_VERSION="2.16";
 document.getElementById('verTxt').textContent="Version "+APP_VERSION;
 /* update card: never pops over an open sheet, the add screen or while typing; waits until you're back on the main screen */
 let UPD=null, updT=0; const $u=id=>document.getElementById(id);
@@ -1886,8 +1888,19 @@ async function checkUpdate(manual){ try{ const j=await (await fetch('version.jso
     if(j.v&&j.v!==APP_VERSION){ UPD=j; if(manual||store.get("updLater")!==j.v) showUpd(); }
     else if(manual) showToast("You're on the latest version"); }
   catch(e){ if(manual) showToast("Couldn't check — you seem to be offline"); } }
+/* Update now never deletes the saved copy: the new page is downloaded first, checked, and only then saved over the old one.
+   Offline or a bad download → the current version stays and keeps opening. */
 async function doUpdate(){ $u('updBtn').textContent="Updating…";
-  try{ const reg=await navigator.serviceWorker?.getRegistration(); if(reg) await reg.update(); const ks=await caches.keys(); await Promise.all(ks.filter(k=>k.startsWith('kharcha-')).map(k=>caches.delete(k))); }catch(e){}
+  try{ const reg=await navigator.serviceWorker?.getRegistration(); if(reg) await reg.update().catch(()=>{});
+    const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),15000);
+    const r=await fetch('index.html?fresh='+Date.now(),{cache:'no-store',signal:ctl.signal}); clearTimeout(t);
+    const txt=r.ok?await r.text():"";
+    if(txt.length>40000&&txt.indexOf('const APP_VERSION="')>=0&&txt.trim().endsWith('</html>')){
+      const ks=(await caches.keys()).filter(k=>/^kharcha-v\d+$/.test(k)).sort((a,b)=>(+b.slice(9))-(+a.slice(9)));
+      const c=await caches.open(ks[0]||'kharcha-v26'), h={headers:{"Content-Type":"text/html; charset=utf-8"}};
+      await c.put('index.html',new Response(txt,h)); await c.put('./',new Response(txt,h)); }
+    else { $u('updBtn').textContent="Update now"; showToast("Couldn't download the update — try again on better internet"); return; }
+  }catch(e){ $u('updBtn').textContent="Update now"; showToast("Couldn't download the update — try again on better internet"); return; }
   location.reload(); }
 $u('updBtn').onclick=doUpdate;
 $u('updLater').onclick=()=>{ if(UPD) store.set("updLater",UPD.v); clearTimeout(updT); $u('upd').hidden=true; showToast("OK — tap Check for updates whenever you're ready"); };
