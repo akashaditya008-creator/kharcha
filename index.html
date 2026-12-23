@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-JDgtvwqonQSJcprhWAkzWZXJ9vykRf2wa9Jgqc1UMqw=' 'sha256-Sz1h7nGgq9ipi/rRiIvXr/cfbkeUGNvArZUVhx84TFw=' 'sha256-JhvRMaNLmWIu4w9JPV2mf8oZHYz0lDOYqp2v0H+bSD4=' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-JDgtvwqonQSJcprhWAkzWZXJ9vykRf2wa9Jgqc1UMqw=' 'sha256-dgkuPY3E3gTslsZjZJRzN7MGajfatKMv7Y4zgWru+dY=' 'sha256-/9WcXHEp6t9WSvHcUWUb+09VASi3IJSjVHPxH1BBxRQ=' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var s=JSON.parse(localStorage.getItem("acx:skin")||"\"\"");if(!localStorage.getItem("acx:deck26"))s="deck";if(s)document.documentElement.setAttribute("data-skin",s);}catch(e){}
 /* the font is fetched without holding up the first paint (the phone font shows until it arrives) */
@@ -925,13 +925,18 @@ svg.bars.big .avgl{font:600 10px var(--body);fill:var(--muted)}
 <script>
 /* Talks to the Google Sheet through the Apps Script JSON API (no Google sign-in cookies involved). */
 /* Backend address: built in, so a new phone needs no setup link: open Kharcha, sign in with Google, and the backend lets in only
-   the allowed accounts. A setup link (…/#k=<deployment id>) still works and wins, for a moved backend. */
+   the allowed accounts. A setup link (…/#k=<deployment id>) can still move this phone to another backend, but only after a clear yes,
+   and the phone then starts clean: signed out, with no saved copy carried over. */
 const API=(()=>{ const K="acx:api", ok=u=>/^https:\/\/script\.google\.com\/macros\/s\/[\w-]{20,}\/exec$/.test(u||"");
   const LEGACY='https://script.google.com/macros/s/AKfycbzzPtuZdGrHct1LmXYAxHjQBAQ0rOXgvcJox2p6YHP5en5X04kPVTte4GpYDA-Hzt6mKw/exec';
-  const m=/[#&?]k=([\w-]{20,})/.exec(location.hash||"");
-  if(m){ try{ localStorage.setItem(K,JSON.stringify("https://script.google.com/macros/s/"+m[1]+"/exec")); }catch(e){} history.replaceState(null,"",location.pathname+location.search); }
   let u=""; try{ u=JSON.parse(localStorage.getItem(K)||'""'); }catch(e){}
   if(!ok(u)){ u=LEGACY; try{ localStorage.setItem(K,JSON.stringify(u)); }catch(e){} }
+  const m=/[#&?]k=([\w-]{20,})/.exec(location.hash||"");
+  if(m){ history.replaceState(null,"",location.pathname+location.search); const to="https://script.google.com/macros/s/"+m[1]+"/exec";
+    if(to!==u){ let wait=[]; try{ wait=JSON.parse(localStorage.getItem("acx:outbox")||"[]"); }catch(e){}
+      if(wait.length) alert("This setup link was not used: some entries on this phone are still waiting to sync. Go online first, then open the link again.");
+      else if(confirm("This link connects Kharcha to a different sheet, and you will have to sign in again.\n\nPress Cancel unless Aditya gave you this link to set up this phone.")){
+        try{ ["tok","me","cache"].forEach(k=>localStorage.removeItem("acx:"+k)); localStorage.setItem(K,JSON.stringify(to)); u=to; }catch(e){} } } }
   return u; })();
 window.google={script:{run:(function(){
   function mk(ok,bad){return new Proxy({},{get(_,name){
@@ -940,7 +945,9 @@ window.google={script:{run:(function(){
     return (...a)=>{
       const done=r=>{ if(r&&r.ok) ok&&ok(r.d); else bad&&bad(new Error((r&&r.m)||"Couldn't reach the sheet.")); };
       const fail=()=>{ const x=new Error("Couldn't reach Google just now. Check your internet."); x.net=true; bad&&bad(x); };
-      if(name==="getData") fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"get",pass:a[0]})}).then(r=>r.json()).then(done,fail);
+      /* reading gives up after 60 s, so a dead connection can't block every later sync; saves are never cut off */
+      if(name==="getData"){ const ctl=new AbortController(), lim=setTimeout(()=>ctl.abort(),60000);
+        fetch(API,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"get",pass:a[0]})}).then(r=>r.json()).finally(()=>clearTimeout(lim)).then(done,fail); }
       else if(name==="login") fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"login",idToken:a[0]})}).then(r=>r.json()).then(done,fail);
       else if(name==="logout") fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"logout",pass:a[0]})}).then(r=>r.json()).then(done,fail);
       else if(name==="updateExpense") fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"edit",e:a[0],pass:a[1]})}).then(r=>r.json()).then(done,fail);
@@ -998,22 +1005,6 @@ const icon=(c,col,sw)=>`<svg viewBox="0 0 24 24" style="stroke:${col}" ${sw?`str
 let ROWS=[];
 function toRows(arr){ return arr.map(r=>({d:new Date(r[0]+"T00:00:00"),iso:r[0],a:+r[1]||0,p:r[2]||"",c:r[3]||"Uncategorised",nw:r[4]||"",n:r[5]||"",f:r[6]||"",s:r[7]||"",ts:r[8]||"",rn:r[9]||0,em:r[10]||"",eb:r[11]||"",ea:r[12]||""})); }
 let LOADING=true;
-
-function parseCSV(t){ const out=[];let row=[],f="",q=false;
-  for(let i=0;i<t.length;i++){const ch=t[i];
-    if(q){ if(ch==='"'){ if(t[i+1]==='"'){f+='"';i++;} else q=false; } else f+=ch; }
-    else if(ch==='"') q=true; else if(ch===','){row.push(f);f="";}
-    else if(ch==='\n'||ch==='\r'){ if(ch==='\r'&&t[i+1]==='\n') i++; row.push(f);f=""; out.push(row); row=[]; }
-    else f+=ch; }
-  if(f!==""||row.length){row.push(f);out.push(row);} return out; }
-function dmy(s){ const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}):(\d{2}))?/.exec((s||"").trim()); if(!m) return null;
-  const p=n=>String(n).padStart(2,'0'); return {iso:`${m[3]}-${p(m[2])}-${p(m[1])}`, t: m[4]?`${p(m[4])}:${m[5]}:${m[6]}`:"00:00:00"}; }
-function csvToArr(text){ const rows=parseCSV(text); if(!rows.length) return null; const h=rows[0].map(x=>x.trim());
-  const k=n=>h.indexOf(n); const iD=k("Date"),iA=k("Amount"); if(iD<0||iA<0) return null;
-  const iT=k("Timestamp"),iP=k("Paid By"),iC=k("Category"),iN=k("Need or Want"),iNo=k("Note"),iF=k("Expense For"),iS=k("House Subcategory");
-  const out=[]; for(const r of rows.slice(1)){ const d=dmy(r[iD]); const a=parseFloat(String(r[iA]||"").replace(/[^\d.\-]/g,"")); if(!d||!isFinite(a)) continue;
-    const ts=dmy(r[iT]); out.push([d.iso,a,(r[iP]||"").trim(),(r[iC]||"").trim(),(r[iN]||"").trim(),(r[iNo]||"").trim(),(r[iF]||"").trim(),(r[iS]||"").trim(), ts?ts.iso+"T"+ts.t:""]); }
-  return out; }
 
 /* ---------- state ---------- */
 const store={get(k,d){try{const v=localStorage.getItem("acx:"+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem("acx:"+k,JSON.stringify(v));}catch(e){}}};
@@ -1122,15 +1113,14 @@ function drawChart(rows){
   const el=st.firstChild; el.style.setProperty('--dx',(lastDir*-24)+'px'); el.classList.add('in'); lastDir=0;
   const key=label(S.mode,S.anchor)+'|'+total+'|'+sl.length; if(key!==drawChart.key){ drawChart.key=key; if(total) el.classList.add('draw'); }
   showCenter(-1);
-  /* legend: every category, biggest first; the first six show, the rest behind "Show all" */
+  /* legend: every category, biggest first */
   document.getElementById('lgSum').textContent=total?inr(total):"";
-  const lg=document.getElementById('legend'), more=false;   /* every category, always */
-  lg.innerHTML=sl.length?sl.slice(0,more?6:sl.length).map((g,i)=>{ const col=catMeta(g.c)[1];
+  const lg=document.getElementById('legend');
+  lg.innerHTML=sl.length?sl.map((g,i)=>{ const col=catMeta(g.c)[1];
     return `<button type="button" class="lrow" data-i="${i}" style="--cc:${col}"><span class="lic">${icon(g.c,col)}</span><span class="ln"><b>${esc(g.c)}</b><small>${g.n} ${g.n===1?"entry":"entries"}</small></span><span class="la num"><b>${inr(g.sum)}</b><small>${pctTxt(g.sum,total)}</small></span><i class="lbar"><i style="width:${total?Math.max(2,g.sum/total*100):0}%"></i></i></button>`; }).join("")
 
     :`<div class="empty">${LOADING?"Loading your sheet…":`Nothing spent in ${esc(label(S.mode,S.anchor))}. Swipe or use the arrows to look at another period.`}</div>`;
   lg.querySelectorAll('.lrow').forEach(b=>{ b.onclick=()=>openCat(sl[+b.dataset.i].c); b.onpointerenter=e=>{ if(e.pointerType==="mouse") showCenter(+b.dataset.i); }; b.onpointerleave=e=>{ if(e.pointerType==="mouse") showCenter(HOME.pin); }; });
-  const lm=document.getElementById('lMore'); if(lm) lm.onclick=()=>{ drawChart.all=!drawChart.all; drawChart(rows); };
   wireRing(el);
 }
 /* centre of the ring: the total, or the category under your finger */
@@ -1387,43 +1377,15 @@ document.getElementById('cBack').onclick=()=>ovClose(hideCat);
 (()=>{ let x0=null,y0=0; cSheet.addEventListener('touchstart',e=>{ x0=e.touches[0].clientX<28?e.touches[0].clientX:null; y0=e.touches[0].clientY; },{passive:true});   /* swipe from the left edge goes back */
   cSheet.addEventListener('touchend',e=>{ if(x0!=null&&e.changedTouches[0].clientX-x0>70&&Math.abs(e.changedTouches[0].clientY-y0)<60) ovClose(hideCat); x0=null; },{passive:true}); })();
 
-/* ---------- home in pages: the ring alone fills the first screen, then the categories, spending by day, and who paid — one page each.
-   Swipe about a third of the way and the next (or previous) page comes up; less springs back; a quick flick goes the way it was flicked.
-   A page taller than the screen scrolls freely until its end. ---------- */
-var HP={tops:[],ends:[],anim:0,busy:false,H:0};
+/* ---------- home in pages: the ring alone fills the first screen, then the categories, spending by day, and who paid. The page scrolls freely. ---------- */
 function hpOn(){ return S.view!=="list"&&!document.getElementById('home').hidden&&!document.body.classList.contains('dopen'); }
 function hpSize(){ const p1=document.getElementById('hp1'); if(!p1||!hpOn()) return;
   const home=document.getElementById('home'); if(home.style.transform){ setTimeout(hpSize,120); return; }   // a period is sliding in: measure once it has settled
   const hd=document.querySelector('header.top'), dk=document.querySelector('.dock .in'), H=document.documentElement.clientHeight;
   const hh=hd?hd.getBoundingClientRect().height:0, dh=dk?Math.max(0,H-dk.getBoundingClientRect().top):0, top=p1.getBoundingClientRect().top+scrollY;
   const h=Math.max(320,Math.round(H-dh-top-12)); p1.style.setProperty('--p1h',h+'px');
-  p1.style.setProperty('--rs',Math.round(Math.max(230,Math.min(p1.clientWidth+14,h-24)))+'px');
-  const avail=H-hh-dh, pages=[...home.querySelectorAll('.hpg')].filter(n=>!n.hidden);
-
-  HP.tops=[]; HP.ends=[]; HP.H=H;
-  pages.forEach((n,i)=>{ const r=n.getBoundingClientRect(), t=i?Math.max(0,Math.round(r.top+scrollY-hh-2)):0; HP.tops.push(t); HP.ends.push(t+Math.max(0,Math.round(r.height-(i?avail:H-top-dh)))); });
-  HP.P=HP.tops[1]||0; }
-function hpGo(t){ cancelAnimationFrame(HP.anim); const y0=scrollY, d=t-y0; if(Math.abs(d)<2){ HP.busy=false; return; }
-  if(still()){ scrollTo(0,t); HP.busy=false; return; }
-  HP.busy=true; const t0=performance.now(), D=Math.min(480,260+Math.abs(d)*.3);
-  const step=now=>{ const k=Math.min(1,(now-t0)/D), e=1-Math.pow(1-k,3); scrollTo(0,Math.round(y0+d*e)); if(k<1) HP.anim=requestAnimationFrame(step); else HP.busy=false; };
-  HP.anim=requestAnimationFrame(step); }
-/* the gap between the end of one page and the top of the next that y is in (null if y is inside a page) */
-function hpGap(y){ return null; for(let k=0;k<HP.tops.length-1;k++){ const lo=HP.ends[k], hi=HP.tops[k+1]; if(hi-lo>4&&y>lo+1&&y<hi-1) return [lo,hi]; } return null; }
-(()=>{ let s0=null, ys=[], idle=0;
-  const skip=e=>e.target.closest&&e.target.closest('.add,.sheet,.drawer,.esheet,.csheet,.gate,.upd,.yay');
-  addEventListener('touchstart',e=>{ cancelAnimationFrame(HP.anim); HP.busy=false; s0=null; ys=[];
-    if(e.touches.length!==1||!hpOn()||skip(e)) return; hpSize(); s0=scrollY; },{passive:true});
-  addEventListener('touchmove',()=>{ if(s0==null) return; const n=performance.now(); ys.push([n,scrollY]); while(ys.length>2&&n-ys[0][0]>90) ys.shift(); },{passive:true});
-  addEventListener('touchend',e=>{ if(s0==null||e.touches.length) return; const a=s0, y=scrollY; s0=null;
-    let v=0; if(ys.length>1){ const [t1,y1]=ys[0],[t2,y2]=ys[ys.length-1]; if(t2-t1>8) v=(y2-y1)/(t2-t1); } ys=[];
-    if(Math.abs(y-a)<3) return; const g=hpGap(y); if(!g) return;   // inside a page: scroll on freely
-    const [lo,hi]=g, third=(hi-lo)*.33, down=a<=lo+2?true:a>=hi-2?false:y>a;
-    hpGo(Math.abs(v)>.45?(v>0?hi:lo):down?(y>lo+third?hi:lo):(y<hi-third?lo:hi)); },{passive:true});
-  /* a mouse wheel or a fling that ends between pages: settle on the nearer one */
-  addEventListener('scroll',()=>{ clearTimeout(idle); if(HP.busy||s0!=null) return; idle=setTimeout(()=>{ if(HP.busy||s0!=null||!hpOn()) return; const g=hpGap(scrollY); if(g) hpGo(scrollY>(g[0]+g[1])/2?g[1]:g[0]); },180); },{passive:true});
-  addEventListener('resize',()=>{ hpSize(); },{passive:true});
-})();
+  p1.style.setProperty('--rs',Math.round(Math.max(230,Math.min(p1.clientWidth+14,h-24)))+'px'); }
+addEventListener('resize',hpSize,{passive:true});
 
 /* ---------- render ---------- */
 function setView(v){ S.view=v; store.set("view",v); render(); }
@@ -1443,7 +1405,7 @@ function render(){
   else { drawChart(rows); drawTrend(document.getElementById('trend'),rows,{page:true}); document.getElementById('hp3').hidden=document.getElementById('trend').hidden; const sp=document.getElementById('splitsC'), h=splitsHTML(rows); sp.innerHTML=h?`<div class="gch"><h3>Who paid, and for what</h3></div>`+h:""; sp.hidden=!h; document.getElementById('hp4').hidden=!h; requestAnimationFrame(hpSize); }
   if(CAT) drawCat();
 }
-function go(dir){ if(S.mode==="all") return; lastDir=dir; if(S.mode==="interval") shiftInterval(dir); else S.anchor=shift(S.mode,S.anchor,dir); S.open.clear(); drawChart.all=false; LDAYS=40; render(); }
+function go(dir){ if(S.mode==="all") return; lastDir=dir; if(S.mode==="interval") shiftInterval(dir); else S.anchor=shift(S.mode,S.anchor,dir); S.open.clear(); LDAYS=40; render(); }
 document.getElementById('curBtn').onclick=()=>openDrawer();
 document.getElementById('segv').onclick=()=>setView(S.view==="list"?"chart":"list");
 document.getElementById('todayBtn').onclick=()=>{ S.mode="day"; store.set("mode","day"); S.anchor=today(); S.open.clear(); setView("list"); };
@@ -1539,7 +1501,7 @@ const syncEl=document.getElementById('sync'), syncTxt=document.getElementById('s
 const fmtWhen=ms=>{const d=new Date(ms); return `${d.getDate()} ${MON[d.getMonth()]}, ${d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})}`;};
 function setSync(kind,txt){ syncEl.className="sync "+kind+(loading?" spin":""); syncTxt.textContent=txt; syncEl.hidden=kind!=="warn";   /* home shows it only when something needs attention */
   const d=document.getElementById('dSync'); if(d) d.textContent=kind==="warn"?txt:(CACHE_AT?`Synced ${fmtWhen(CACHE_AT)} · ${SERVER.length.toLocaleString('en-IN')} entries`:txt); }
-let LAST_PULL=0, USER="", loading=false, CACHE_AT=0, SERVER=[], OUT=store.get("outbox",[]), flushing=false;
+let LAST_PULL=0, USER="", loading=false, CACHE_AT=0, SERVED=0, SERVER=[], OUT=store.get("outbox",[]), flushing=false;
 const saveOut=()=>store.set("outbox",OUT);
 const asRow=p=>({d:new Date(p.date+"T00:00:00"),iso:p.date,a:+p.amount,p:p.paidBy||"",c:p.category,nw:p.needWant||"",n:p.note||"",f:p.expenseFor||"",s:p.category==="House"?(p.houseSub||""):"",pending:1});
 function withPending(rows){ let out=rows;
@@ -1551,7 +1513,7 @@ function liveLine(){ return `Synced ${fmtWhen(CACHE_AT)} · ${SERVER.length.toLo
 { const c=store.get("cache",null); if(c&&c.rows&&c.rows.length){ SERVER=toRows(c.rows); LOADING=false; CACHE_AT=c.at||0; } setSheetLink(c&&c.url); ROWS=withPending(SERVER); }
 function showToast(t,ms){ toast.textContent=t; toast.hidden=false; clearTimeout(showToast.t); showToast.t=setTimeout(()=>toast.hidden=true,ms||2600); }
 function flush(){ if(flushing||!OUT.length||!PW()) return; flushing=true; const it=OUT[0];
-  google.script.run.withSuccessHandler(d=>{ flushing=false; OUT.shift();
+  google.script.run.withSuccessHandler(d=>{ flushing=false; SERVED++; OUT.shift();
     if(it.kind==="del") OUT.forEach(o=>{ if(o.kind!=="add"&&o.p.row>it.p.row) o.p.row--; }); // rows below move up one
     saveOut(); applyData(d); flush(); })
     .withFailureHandler(x=>{ flushing=false; const m=String(x&&x.message||x);
@@ -1591,9 +1553,10 @@ function errText(e){ const m=String(e&&e.message||e||"");
   if(/Locked/.test(m)){ if(!gate.hidden) gErr.textContent=m; return m; }
   if(/permission|access|not have|denied|authoriz/i.test(m)) return "This Google account can't open the expense sheet. Ask Aditya to share it with you.";
   return m || "Couldn't reach Google just now. Tap Sync to try again."; }
-function pull(){ if(loading) return; if(!PW()){ askPass(); return; } flush(); loading=true; syncBtn.classList.add('spin'); document.getElementById('ptr').classList.add('busy'); LAST_PULL=Date.now(); if(!ROWS.length) setSync("","Loading your sheet…"); else setSync("",`Showing saved copy from ${fmtWhen(CACHE_AT)} · updating…`);
+function pull(){ if(loading) return; if(!PW()){ askPass(); return; } flush(); loading=true; const seen=SERVED; syncBtn.classList.add('spin'); document.getElementById('ptr').classList.add('busy'); LAST_PULL=Date.now(); if(!ROWS.length) setSync("","Loading your sheet…"); else setSync("",`Showing saved copy from ${fmtWhen(CACHE_AT)} · updating…`);
   const done=()=>{ loading=false; syncBtn.classList.remove('spin'); document.getElementById('ptr').classList.remove('busy'); };
-  google.script.run.withSuccessHandler(d=>{done(); applyData(d);})
+  /* a save that finished while this read was on its way already brought a newer copy: the older one must not replace it */
+  google.script.run.withSuccessHandler(d=>{done(); if(seen!==SERVED){ setSync(OUT.length?"warn":"live",liveLine()); return; } applyData(d);})
     .withFailureHandler(e=>{done(); LOADING=false; render(); const m=errText(e); if(ROWS.length&&e&&e.net) setSync("warn",`Offline copy · last synced ${fmtWhen(CACHE_AT)}`+(OUT.length?` · ${OUT.length} waiting to sync`:"")); else setSync("warn",m);}).getData(PW()); }
 syncBtn.onclick=pull; document.getElementById('dSyncBtn').onclick=()=>pull();
 /* coming back to the app syncs, but not more than once every 30 seconds */
@@ -1756,7 +1719,7 @@ document.addEventListener('contextmenu',e=>{ const t=e.target.closest&&e.target.
 const meBtn=document.getElementById('meBtn');
 function showMe(){ meBtn.textContent=PW()&&ME()?`Signed in as ${ME()} · Sign out`:""; meBtn.hidden=!(PW()&&ME()); }
 meBtn.onclick=()=>{ if(OUT.length){ showToast(`Wait — ${OUT.length} change(s) still syncing.`); return; } if(!confirm(`Sign out ${ME()} from this phone?`)) return;
-  const t=PW(); try{ google.script.run.logout(t); }catch(_){} store.set("tok",""); store.set("me",""); showMe(); try{ google.accounts&&google.accounts.id.disableAutoSelect(); }catch(_){} askPass(""); };
+  const t=PW(); try{ google.script.run.logout(t); }catch(_){} store.set("tok",""); store.set("me",""); try{ localStorage.removeItem("acx:cache"); }catch(_){} SERVED++; SERVER=[]; ROWS=[]; CACHE_AT=0; LOADING=true; setSheetLink(""); render(); showMe(); try{ google.accounts&&google.accounts.id.disableAutoSelect(); }catch(_){} askPass(""); };
 showMe();
 document.addEventListener('click',e=>{ if(Date.now()-swipedAt<400) return;
   const a=e.target.closest('.txa'); if(a){ const w=a.closest('.txw'); w.classList.remove('open'); w.querySelector('.tx').style.transform=''; const r=ROWS.find(x=>x.rn===+w.dataset.rn); if(r) openEdit(r); return; }
@@ -1876,7 +1839,7 @@ const BGK=(()=>{ const c=document.getElementById("bgk"), g=c.getContext("2d"); l
   wake();
   return {kick(k){ boost=Math.min(2.4,boost+k); },wake,on:()=>run}; })();
 /* updates: a banner when a new version is published */
-const APP_VERSION="2.16";
+const APP_VERSION="2.17";
 document.getElementById('verTxt').textContent="Version "+APP_VERSION;
 /* update card: never pops over an open sheet, the add screen or while typing; waits until you're back on the main screen */
 let UPD=null, updT=0; const $u=id=>document.getElementById(id);
@@ -1897,7 +1860,7 @@ async function doUpdate(){ $u('updBtn').textContent="Updating…";
     const txt=r.ok?await r.text():"";
     if(txt.length>40000&&txt.indexOf('const APP_VERSION="')>=0&&txt.trim().endsWith('</html>')){
       const ks=(await caches.keys()).filter(k=>/^kharcha-v\d+$/.test(k)).sort((a,b)=>(+b.slice(9))-(+a.slice(9)));
-      const c=await caches.open(ks[0]||'kharcha-v26'), h={headers:{"Content-Type":"text/html; charset=utf-8"}};
+      const c=await caches.open(ks[0]||'kharcha-v27'), h={headers:{"Content-Type":"text/html; charset=utf-8"}};
       await c.put('index.html',new Response(txt,h)); await c.put('./',new Response(txt,h)); }
     else { $u('updBtn').textContent="Update now"; showToast("Couldn't download the update — try again on better internet"); return; }
   }catch(e){ $u('updBtn').textContent="Update now"; showToast("Couldn't download the update — try again on better internet"); return; }

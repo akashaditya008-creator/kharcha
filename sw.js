@@ -1,11 +1,11 @@
-// Kharcha app shell (2.16).
+// Kharcha app shell (2.17).
 // · Opens instantly from the saved copy, then refreshes that copy from the network in the background.
 // · Every downloaded copy of the app page is checked (size + a marker) before it is saved, so an empty or
 //   cut-off file from the server can never replace a working app: the last good copy keeps being served.
 // · With no saved copy, the network gets 7 s; after that a small "couldn't open" page with Try again is shown
 //   instead of leaving the phone on the launch splash (the download carries on and is saved when it lands).
 // · "?fresh" requests (used by Update now) go straight to the network.
-const C="kharcha-v26", F=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png"];
+const C="kharcha-v27", F=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png"];
 const MIN={"./":40000,"index.html":40000}, MARK="APP_VERSION";
 const keyOf=u=>u.pathname.endsWith("/")?"./":u.pathname.replace(/^.*\//,"");
 /* resolves to the Response only if it looks like a real copy of that file */
