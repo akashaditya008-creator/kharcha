@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-JDgtvwqonQSJcprhWAkzWZXJ9vykRf2wa9Jgqc1UMqw=' 'sha256-dgkuPY3E3gTslsZjZJRzN7MGajfatKMv7Y4zgWru+dY=' 'sha256-/9WcXHEp6t9WSvHcUWUb+09VASi3IJSjVHPxH1BBxRQ=' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-JDgtvwqonQSJcprhWAkzWZXJ9vykRf2wa9Jgqc1UMqw=' 'sha256-mYp2W5626t99yDDeRrR+qWeMWNap+wX7eseCikP/mKs=' 'sha256-/9WcXHEp6t9WSvHcUWUb+09VASi3IJSjVHPxH1BBxRQ=' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>try{var s=JSON.parse(localStorage.getItem("acx:skin")||"\"\"");if(!localStorage.getItem("acx:deck26"))s="deck";if(s)document.documentElement.setAttribute("data-skin",s);}catch(e){}
 /* the font is fetched without holding up the first paint (the phone font shows until it arrives) */
@@ -924,20 +924,10 @@ svg.bars.big .avgl{font:600 10px var(--body);fill:var(--muted)}
 <div class="toast" id="toast" role="status" hidden></div>
 <script>
 /* Talks to the Google Sheet through the Apps Script JSON API (no Google sign-in cookies involved). */
-/* Backend address: built in, so a new phone needs no setup link: open Kharcha, sign in with Google, and the backend lets in only
-   the allowed accounts. A setup link (…/#k=<deployment id>) can still move this phone to another backend, but only after a clear yes,
-   and the phone then starts clean: signed out, with no saved copy carried over. */
-const API=(()=>{ const K="acx:api", ok=u=>/^https:\/\/script\.google\.com\/macros\/s\/[\w-]{20,}\/exec$/.test(u||"");
-  const LEGACY='https://script.google.com/macros/s/AKfycbzzPtuZdGrHct1LmXYAxHjQBAQ0rOXgvcJox2p6YHP5en5X04kPVTte4GpYDA-Hzt6mKw/exec';
-  let u=""; try{ u=JSON.parse(localStorage.getItem(K)||'""'); }catch(e){}
-  if(!ok(u)){ u=LEGACY; try{ localStorage.setItem(K,JSON.stringify(u)); }catch(e){} }
-  const m=/[#&?]k=([\w-]{20,})/.exec(location.hash||"");
-  if(m){ history.replaceState(null,"",location.pathname+location.search); const to="https://script.google.com/macros/s/"+m[1]+"/exec";
-    if(to!==u){ let wait=[]; try{ wait=JSON.parse(localStorage.getItem("acx:outbox")||"[]"); }catch(e){}
-      if(wait.length) alert("This setup link was not used: some entries on this phone are still waiting to sync. Go online first, then open the link again.");
-      else if(confirm("This link connects Kharcha to a different sheet, and you will have to sign in again.\n\nPress Cancel unless Aditya gave you this link to set up this phone.")){
-        try{ ["tok","me","cache"].forEach(k=>localStorage.removeItem("acx:"+k)); localStorage.setItem(K,JSON.stringify(to)); u=to; }catch(e){} } } }
-  return u; })();
+/* Backend address: built in and the only one used. Open Kharcha, sign in with Google, and the backend lets in only the allowed accounts. */
+const API="https://script.google.com/macros/s/AKfycbzzPtuZdGrHct1LmXYAxHjQBAQ0rOXgvcJox2p6YHP5en5X04kPVTte4GpYDA-Hzt6mKw/exec";
+try{ localStorage.removeItem("acx:api"); }catch(e){} // an address saved by an old setup link is no longer used
+if(/[#&]k=/.test(location.hash)) history.replaceState(null,"",location.pathname+location.search);
 window.google={script:{run:(function(){
   function mk(ok,bad){return new Proxy({},{get(_,name){
     if(name==="withSuccessHandler") return f=>mk(f,bad);
